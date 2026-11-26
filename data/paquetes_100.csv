@@ -1,0 +1,4 @@
+ID_Seguimiento,Remitente,Destinatario,CiudadOrigen,CiudadDestino,Peso,Prioridad,Fecha,Estado
+1045,Carlos Ruiz,Ana Gomez,Tegucigalpa,San Pedro Sula,4.5,1,2026-11-20,En transito
+1012,Marta Lopez,Luis Perez,La Ceiba,Comayagua,12.0,2,2026-11-21,Pendiente
+1089,Empresa ABC,Tienda XYZ,San Pedro Sula,Choluteca,1.2,1,2026-11-22,Entregado
