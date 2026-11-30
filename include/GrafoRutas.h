@@ -1,49 +1,51 @@
 #ifndef GRAFORUTAS_H
 #define GRAFORUTAS_H
 #include<string>
-// Modulo 2: Red de Rutas y Dijkstra (Grafos)
-//Representa una carretera hacia otra ciudadcon su distancia o costo
-struct Arista {
-    int destino;
-    double peso;
-    Arista* siguiente;
+
+// Red de Rutas y Dijkstra (Grafos)
+//Representa una carretera hacia otra ciudad con su distancia o costo
+struct Arista {            
+    int destino;                // Indice de la ciudad destino dentro del areglo de ciudades.
+    double peso;                // Distancia o costo operativo entre ciudades (peso no negativo para Dijkstra).
+    Arista* siguiente;          // Puntero a la siguiente arista en la lista de abyacencia de la ciudad.
 };
 
-// Representa cada ciudad en el mapa
+// Representa cada ciudad o centro de distribución dentro del Grafo poderado.
 struct NodoCiudad {
-    std:: string nombre;
-    Arista* cabeza;
+    std:: string nombre;        // Nombre de la ciudad o centro de distribución.
+    Arista* cabeza;             // Inicio de la lista enlazada de carreteras que salen de esta ciudad.
 };
 
-// Guarda las respuestas que devuelve Dijkstra
+// Guarda las respuestas de calcular la ruta mas corta con el algoritmo de Dijkstra.
 struct ResultadoDijkstra {
-    bool existeRuta;
-    double distanciaTotal;
-    std:: string* ruta; 
-    int cantidadNodos;
-};
+    bool existeRuta;             // Indica si se encontro un camino valido entre origen y destino.
+    double distanciaTotal;       // Suma total de la distancia o costo de la ruta optima.
+    std:: string* ruta;          // Arreglo dinamico con los nombres de las ciudades en orden de recorrido.
+    int cantidadNodos;           // Cantidad de ciudades que forman la ruta optima.
+};    
  
+// Clase principal del modulo 2 gestiona el grafo ponderado y el calculo de rutas con Dijkstra.
 class GrafoRutas {
     private:
-        NodoCiudad* ciudades;
-        int numCiudades;
-        int capacidad;
+        NodoCiudad* ciudades;     // Arreglo dinamico de ciudades (nodos) en el mapa de rutas.
+        int numCiudades;          // Cantidad actual de ciudades registradas.
+        int capacidad;            // Capacidad maxima actual del arreglo dinamico de ciudades.
 
-        void redimencionar();
-        int buscarIndiceCiudad(const std::string& nombre) const;
+        void redimencionar();     // Duplica la capacidad del arreglo de ciudades cuando se llena.
+        int buscarIndiceCiudad(const std::string& nombre) const;    // Devuelve el indice de una ciudad o -1 si no existe.
 
         public:
-        GrafoRutas(int capacidadInicial = 10);
-        ~GrafoRutas();
+        GrafoRutas(int capacidadInicial = 10);   // Constructor: Inicializa el arreglo dinamico de ciudades.
+        ~GrafoRutas();                           // Destructor: Libera toda la memoria dinamica del grafo.
 
 // Funcion para construir el mapa
-        int agregarCiudad(const std::string& nombre);
-        void agregarRuta(const std::string& origen, const std::string& destino, double peso, bool bidireccional= true);
-        bool cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccional= true);
+        int agregarCiudad(const std::string& nombre);   // Agrega una ciudad si no existe y devuelve su indice.
+        void agregarRuta(const std::string& origen, const std::string& destino, double peso, bool bidireccional= true); // Conecta dos ciudades con su distancia.
+        bool cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccional= true);     // Carga ciudades y distancias desde un archivo .CSV.
 
 //Funciones para consultar el mapa
-        ResultadoDijkstra calcularRutaOptima(const std::string& origen, const std::string& destino) const;
-        void mostrarRutaOptima(const std::string& origen, const std::string& destino) const;
-        void liberarResultado(ResultadoDijkstra& resultado) const;
+        ResultadoDijkstra calcularRutaOptima(const std::string& origen, const std::string& destino) const;   // Aplica Dijkstra entre dos ciudades.
+        void mostrarRutaOptima(const std::string& origen, const std::string& destino) const;                 // Imprime en consola la ruta optima y su distancia.
+        void liberarResultado(ResultadoDijkstra& resultado) const;                                           // Libera el arreglo dinamico de la ruta calculada.
 };
 #endif
