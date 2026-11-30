@@ -26,7 +26,7 @@ struct ResultadoDijkstra {
  
 // Clase principal del modulo 2 gestiona el grafo ponderado y el calculo de rutas con Dijkstra.
 class GrafoRutas {
-    private:
+    private:                      // Guarda los datos internos del grafo
         NodoCiudad* ciudades;     // Arreglo dinamico de ciudades (nodos) en el mapa de rutas.
         int numCiudades;          // Cantidad actual de ciudades registradas.
         int capacidad;            // Capacidad maxima actual del arreglo dinamico de ciudades.
@@ -34,7 +34,7 @@ class GrafoRutas {
         void redimencionar();     // Duplica la capacidad del arreglo de ciudades cuando se llena.
         int buscarIndiceCiudad(const std::string& nombre) const;    // Devuelve el indice de una ciudad o -1 si no existe.
 
-        public:
+        public:                   // Carga datos y calcular/mostrar rutas con Dijkstra.
         GrafoRutas(int capacidadInicial = 10);   // Constructor: Inicializa el arreglo dinamico de ciudades.
         ~GrafoRutas();                           // Destructor: Libera toda la memoria dinamica del grafo.
 
