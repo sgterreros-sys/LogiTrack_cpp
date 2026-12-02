@@ -298,5 +298,100 @@ void GrafoRutas::mostrarMapa() const {
     }
 }
 
-// Implementar aqui las funciones de GrafoRutas
-//hola
+ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, const std::string& destino) const {
+    ResultadoDijkstra resultado{false, std::numeric_limits<double>::infinity(), nullptr, 0};
+
+    int inicio = buscarIndiceCiudad(origen);
+    int fin = buscarIndiceCiudad(destino);
+    if (inicio == -1 || fin == -1 || numCiudades <= 0) {
+        return resultado;
+    }
+
+    const double INF = std::numeric_limits<double>::infinity();
+    double* dist = new double[numCiudades];
+    int* previo = new int[numCiudades];
+    bool* visitado = new bool[numCiudades];
+
+    for (int i = 0; i < numCiudades; ++i) {
+        dist[i] = INF;
+        previo[i] = -1;
+        visitado[i] = false;
+    }
+    dist[inicio] = 0.0;
+
+    for (int count = 0; count < numCiudades; ++count) {
+        int u = -1;
+        double menorDist = INF;
+
+        for (int i = 0; i < numCiudades; ++i) {
+            if (!visitado[i] && dist[i] < menorDist) {
+                menorDist = dist[i];
+                u = i;
+            }
+        }
+
+        if (u == -1 || dist[u] == INF || u == fin) {
+            break;
+        }
+
+        visitado[u] = true;
+
+        Arista* arista = ciudades[u].cabeza;
+        while (arista != nullptr) {
+            int v = arista->destino;
+            if (!visitado[v] && dist[u] + arista->peso < dist[v]) {
+                dist[v] = dist[u] + arista->peso;
+                previo[v] = u;
+            }
+            arista = arista->siguiente;
+        }
+    }
+
+    if (dist[fin] != INF) {
+        int pasos = 0;
+        for (int actual = fin; actual != -1; actual = previo[actual]) {
+            pasos++;
+        }
+
+        resultado.existeRuta = true;
+        resultado.distanciaTotal = dist[fin];
+        resultado.cantidadNodos = pasos;
+        resultado.ruta = new std::string[pasos];
+
+        int idx = pasos - 1;
+        for (int actual = fin; actual != -1; actual = previo[actual]) {
+            resultado.ruta[idx--] = ciudades[actual].nombre;
+        }
+    }
+
+    delete[] dist;
+    delete[] previo;
+    delete[] visitado;
+
+    return resultado;
+}
+
+void GrafoRutas::mostrarRutaOptima(const std::string& origen, const std::string& destino) const {
+    ResultadoDijkstra res = calcularRutaOptima(origen, destino);
+    if (!res.existeRuta) {
+        std::cout << "No existe ruta disponible entre '" << origen << "' y '" << destino << "'.\n";
+        return;
+    }
+
+    std::cout << "Ruta optima (" << res.distanciaTotal << "): ";
+    for (int i = 0; i < res.cantidadNodos; ++i) {
+        std::cout << res.ruta[i];
+        if (i < res.cantidadNodos - 1) {
+            std::cout << " -> ";
+        }
+    }
+    std::cout << "\n";
+
+    liberarResultado(res);
+}
+
+void GrafoRutas::liberarResultado(ResultadoDijkstra& resultado) const {
+    delete[] resultado.ruta;
+    resultado.ruta = nullptr;
+    resultado.cantidadNodos = 0;
+}
