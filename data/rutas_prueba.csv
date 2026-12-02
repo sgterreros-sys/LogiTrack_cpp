@@ -1,0 +1,9 @@
+origen,destino,distancia
+Tegucigalpa,Comayagua,82
+Comayagua,Siguatepeque,38
+Siguatepeque,San Pedro Sula,120
+San Pedro Sula,Tela,90
+San Pedro Sula,La Ceiba,190
+Tela,La Ceiba,100
+Tegucigalpa,Danli,92
+Tegucigalpa,Choluteca,133
