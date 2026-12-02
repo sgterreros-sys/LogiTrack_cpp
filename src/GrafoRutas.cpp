@@ -1,123 +1,178 @@
-#include "../include/GrafoRutas.h"
-#include <iostream>
-#include <fstream>
-#include <sstream>
-#include <limits>
-#include <cstdlib>
+// ============================================================================
+// ARCHIVO: src/GrafoRutas.cpp
+// PROYECTO: LogiTrack C++ - Modulo 2 (Red de Rutas y Algoritmo de Dijkstra)
+// PROPOSITO: Implementa un Grafo Ponderado mediante Listas de Adyacencia
+//            usando memoria dinamica manual (sin STL como vector o map) para
+//            modelar ciudades, carreteras, recorridos (BFS/DFS) y rutas optimas.
+// ============================================================================
 
-GrafoRutas::GrafoRutas(int capacidadInicial) : numCiudades(0), capacidad(capacidadInicial > 0 ? capacidadInicial : 10) {
-    ciudades = new NodoCiudad[capacidad];
+#include "../include/GrafoRutas.h" // Conecta con las declaraciones de la clase GrafoRutas y estructuras NodoCiudad/Arista
+#include <iostream>                // Para imprimir mensajes, mapas, recorridos y errores en consola (cout / cerr)
+#include <fstream>                 // Para leer archivos externos desde disco (std::ifstream al cargar el CSV)
+#include <sstream>                 // Para partir cada linea del CSV por comas o punto y coma (std::stringstream)
+#include <limits>                  // Para representar el valor "infinito" en Dijkstra (std::numeric_limits<double>::infinity())
+#include <cstdlib>                 // Para convertir cadenas de texto a numeros decimales (std::strtod)
+
+
+// ============================================================================
+// ESTRUCTURA BASE DEL GRAFO
+// Gestion de memoria dinamica, arreglo de ciudades y listas de adyacencia
+// ============================================================================
+
+// CONSTRUCTOR: Inicializa el grafo vacio reservando un bloque de memoria inicial.
+// - Por que se usa memoria dinamica: No sabemos de antemano cuantas ciudades trae el CSV,
+//   asi que empezamos con una capacidad inicial (por defecto 10) y crecemos si hace falta.
+GrafoRutas::GrafoRutas(int capacidadInicial)
+    : numCiudades(0), capacidad(capacidadInicial > 0 ? capacidadInicial : 10) {
+    ciudades = new NodoCiudad[capacidad]; // Reserva el arreglo dinamico de vertices (ciudades)
     for (int i = 0; i < capacidad; ++i) {
-        ciudades [i].nombre = "";
-        ciudades [i].cabeza = nullptr;
-    } 
+        ciudades[i].nombre = "";          // Inicializa el nombre vacio para evitar basura en memoria
+        ciudades[i].cabeza = nullptr;     // Inicializa la lista de carreteras vacia (puntero nulo)
+    }
 }
 
+// DESTRUCTOR: Libera toda la memoria dinamica al destruir el objeto GrafoRutas.
+// - Por que es obligatorio: Al usar 'new', C++ no limpia solo. Si no hacemos 'delete',
+//   tendriamos fugas de memoria (memory leaks). Primero borramos cada lista enlazada de
+//   aristas y al final borramos el arreglo principal de ciudades.
 GrafoRutas::~GrafoRutas() {
     for (int i = 0; i < numCiudades; ++i) {
-        Arista* actual = ciudades[i].cabeza;
+        Arista* actual = ciudades[i].cabeza; // Apunta al inicio de la lista de carreteras de la ciudad i
         while (actual != nullptr) {
-            Arista* temp = actual;
-            actual = actual->siguiente;
-            delete temp;
+            Arista* temp = actual;            // Guarda referencia al nodo actual antes de avanzar
+            actual = actual->siguiente;       // Avanza al siguiente nodo de la lista
+            delete temp;                      // Libera la memoria de la arista anterior
         }
     }
-    delete[] ciudades;
+    delete[] ciudades;                        // Libera finalmente el arreglo dinamico de ciudades
 }
 
+// REDIMENCIONAR: Duplica la capacidad del arreglo de ciudades cuando se llena.
+// - Por que se duplica (* 2): Es la estrategia estandar de arreglos dinamicos (amortizacion O(1)),
+//   evitando tener que reservar memoria nueva en cada insercion individual.
 void GrafoRutas::redimencionar() {
     int nuevaCapacidad = capacidad * 2;
-    NodoCiudad* nuevoArreglo = new NodoCiudad[nuevaCapacidad];
-    for (int i =0; i < nuevaCapacidad; ++i) {
+    NodoCiudad* nuevoArreglo = new NodoCiudad[nuevaCapacidad]; // Crea un arreglo con el doble de espacio
+
+    for (int i = 0; i < nuevaCapacidad; ++i) {
         if (i < numCiudades) {
-            nuevoArreglo[i] = ciudades[i];
-        }else {
-            nuevoArreglo[i].nombre = "";
+            nuevoArreglo[i] = ciudades[i]; // Copia el nombre y el puntero 'cabeza' (no hace falta duplicar las aristas)
+        } else {
+            nuevoArreglo[i].nombre = "";   // Inicializa las casillas nuevas vacias
             nuevoArreglo[i].cabeza = nullptr;
         }
     }
-    delete[] ciudades;
-    ciudades = nuevoArreglo;
+
+    delete[] ciudades;       // Libera el arreglo viejo que ya quedo pequeno
+    ciudades = nuevoArreglo; // Actualiza el puntero principal al nuevo arreglo ampliado
     capacidad = nuevaCapacidad;
 }
 
-int GrafoRutas:: buscarIndiceCiudad(const std::string& nombre) const {
+// BUSCAR INDICE CIUDAD: Devuelve la posicion (0, 1, 2...) de una ciudad en el arreglo.
+// - Por que devuelve un entero: Trabajar con indices enteros es mucho mas rapido y seguro
+//   que comparar cadenas de texto repetidamente dentro de BFS, DFS y Dijkstra.
+// - Devuelve -1 si la ciudad aun no existe en el grafo.
+int GrafoRutas::buscarIndiceCiudad(const std::string& nombre) const {
     for (int i = 0; i < numCiudades; ++i) {
         if (ciudades[i].nombre == nombre) {
-            return i; 
+            return i; // Encontrada: retorna su indice
         }
     }
-    return -1;
+    return -1;        // No encontrada
 }
 
+// AGREGAR CIUDAD: Registra una ciudad nueva si no existe, o devuelve su indice si ya estaba.
+// - Por que evita duplicados: Garantiza que cada ciudad sea un unico vertice en el grafo.
 int GrafoRutas::agregarCiudad(const std::string& nombre) {
     int idx = buscarIndiceCiudad(nombre);
     if (idx != -1) {
-        return idx;
+        return idx; // Si ya existe, simplemente devuelve su indice actual
     }
     if (numCiudades == capacidad) {
-        redimencionar();
+        redimencionar(); // Si el arreglo llego al tope, lo ampliamos antes de insertar
     }
     ciudades[numCiudades].nombre = nombre;
     ciudades[numCiudades].cabeza = nullptr;
-    return numCiudades++;
+    return numCiudades++; // Guarda en la posicion 'numCiudades' y luego incrementa el contador
 }
 
-// ============================================================================
-// [Angel Bonilla - Modulo 2 Parte A] Construccion del mapa, carga CSV, BFS y DFS
-// ============================================================================
 
-// ---- Funciones auxiliares (solo se usan dentro de este archivo) ----
+// ---- Funciones auxiliares internas (encapsuladas en namespace anonimo) ----
+// - Por que van en 'namespace { ... }': Hace que estas funciones sean privadas a este archivo .cpp,
+//   evitando conflictos de nombres con otros archivos del proyecto.
 namespace {
 
-// Quita espacios, tabuladores y el '\r' que dejan los .csv hechos en Windows.
+// RECORTAR: Elimina espacios en blanco, tabulaciones y saltos de linea (\r, \n) al inicio y final.
+// - Por que es vital: Los archivos CSV creados en Windows terminan cada linea con '\r\n'.
+//   Sin esta limpieza, "Tegucigalpa\r" seria distinta de "Tegucigalpa" y fallarian las busquedas.
 std::string recortar(const std::string& texto) {
     size_t inicio = 0;
     size_t fin = texto.size();
     while (inicio < fin && (texto[inicio] == ' ' || texto[inicio] == '\t' ||
-                            texto[inicio] == '\r' || texto[inicio] == '\n')) inicio++;
+                            texto[inicio] == '\r' || texto[inicio] == '\n')) {
+        inicio++;
+    }
     while (fin > inicio && (texto[fin - 1] == ' ' || texto[fin - 1] == '\t' ||
-                            texto[fin - 1] == '\r' || texto[fin - 1] == '\n')) fin--;
+                            texto[fin - 1] == '\r' || texto[fin - 1] == '\n')) {
+        fin--;
+    }
     return texto.substr(inicio, fin - inicio);
 }
 
-// Convierte texto a numero. Devuelve false si no es un numero completo ("12abc" falla).
+// A NUMERO: Convierte un texto a numero decimal (double) de forma estricta.
+// - Por que se usa strtod en vez de stod: strtod no lanza excepciones que cierren el programa
+//   si una linea del CSV esta corrupta (por ejemplo "120km" falla porque *fin != '\0').
 bool aNumero(const std::string& texto, double& resultado) {
     if (texto.empty()) return false;
     char* fin = nullptr;
-    resultado = std::strtod(texto.c_str(), &fin);
-    return *fin == '\0';
+    resultado = std::strtod(texto.c_str(), &fin); // 'fin' queda apuntando al primer caracter no numerico
+    return *fin == '\0';                          // Solo es valido si leyo absolutamente toda la cadena
 }
 
-// Agrega una arista AL FINAL de la lista de 'cabeza' (asi se respeta el orden del CSV).
-// Devuelve false si ya existia una carretera hacia 'destino' (no se duplica).
+// AGREGAR ARISTA AL FINAL: Inserta una carretera nueva al final de la lista enlazada de una ciudad.
+// - Por que al final y no al inicio: Preserva el orden exacto en que aparecen las rutas en el CSV
+//   y ademas permite verificar en el mismo recorrido si la carretera ya existia (evita duplicados).
 bool agregarAristaAlFinal(Arista*& cabeza, int destino, double peso) {
     Arista* actual = cabeza;
     Arista* ultimo = nullptr;
+
+    // Recorre la lista buscando el final y comprobando que no exista ya una conexion al mismo destino
     while (actual != nullptr) {
         if (actual->destino == destino) {
-            return false;
+            return false; // La carretera ya existia: no se duplica
         }
         ultimo = actual;
         actual = actual->siguiente;
     }
+
+    // Crea el nuevo nodo arista en memoria dinamica
     Arista* nueva = new Arista;
     nueva->destino = destino;
     nueva->peso = peso;
     nueva->siguiente = nullptr;
+
     if (ultimo == nullptr) {
-        cabeza = nueva;          // la lista estaba vacia
+        cabeza = nueva;            // Si la ciudad no tenia carreteras, esta pasa a ser la primera
     } else {
-        ultimo->siguiente = nueva;
+        ultimo->siguiente = nueva; // Si ya tenia, se engancha despues de la ultima
     }
     return true;
 }
 
-}  // namespace
+} // Fin del namespace anonimo
 
-// Conecta dos ciudades. Si alguna no existe todavia, la crea.
-// No acepta: peso negativo (Dijkstra lo necesita no negativo), ni una carretera
-// de una ciudad hacia ella misma, ni nombres vacios. Una carretera repetida se ignora.
+
+// ============================================================================
+// PARTE 1: CONSTRUCCION DEL MAPA, CARGA DESDE CSV Y RECORRIDOS (BFS Y DFS)
+// Responsable: Angel Bonilla (Modulo 2 - Parte A)
+// ============================================================================
+
+// AGREGAR RUTA: Conecta dos ciudades mediante una carretera con distancia (peso).
+// - Validaciones defensivas incluidas:
+//   1. Rechaza nombres vacios.
+//   2. Rechaza bucles (una ciudad conectada consigo misma).
+//   3. Rechaza pesos negativos (requisito matematico indispensable para que Dijkstra funcione).
+// - Parametro 'bidireccional': Si es true, crea ida y vuelta (grafo no dirigido).
 void GrafoRutas::agregarRuta(const std::string& origen, const std::string& destino, double peso, bool bidireccional) {
     std::string nombreOrigen = recortar(origen);
     std::string nombreDestino = recortar(destino);
@@ -136,8 +191,8 @@ void GrafoRutas::agregarRuta(const std::string& origen, const std::string& desti
         return;
     }
 
-    // Primero se crean/buscan las dos ciudades y se guardan SOLO los indices:
-    // agregarCiudad puede redimensionar el arreglo y los punteros viejos dejarian de servir.
+    // Importante: Primero obtenemos ambos indices antes de insertar aristas, porque
+    // agregarCiudad() puede llamar a redimencionar() y mover el arreglo en memoria.
     int idxOrigen = agregarCiudad(nombreOrigen);
     int idxDestino = agregarCiudad(nombreDestino);
 
@@ -147,11 +202,12 @@ void GrafoRutas::agregarRuta(const std::string& origen, const std::string& desti
     }
 }
 
-// Lee un .csv con una carretera por linea:  origen,destino,distancia
-// - El encabezado (primera linea) es opcional.
-// - Acepta coma o punto y coma como separador (Excel en espanol usa ";").
-// - Ignora lineas vacias; las lineas con error se avisan y se omiten.
-// Devuelve true si se pudo abrir el archivo y se cargo al menos una carretera.
+// CARGAR DESDE CSV: Lee un archivo externo linea por linea y construye toda la red vial.
+// - Caracteristicas clave para explicar en exposicion:
+//   * Limpia el marcador BOM UTF-8 que agrega Excel automaticamente al guardar CSV.
+//   * Detecta automaticamente si el archivo usa coma ',' o punto y coma ';' (Excel en espanol).
+//   * Ignora la primera linea si es encabezado de texto (ej. "Origen,Destino,Distancia").
+//   * Omite lineas mal formadas sin detener la carga del resto del mapa.
 bool GrafoRutas::cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccional) {
     std::ifstream archivo(rutaArchivo.c_str());
     if (!archivo.is_open()) {
@@ -166,7 +222,7 @@ bool GrafoRutas::cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccion
     while (std::getline(archivo, linea)) {
         numLinea++;
 
-        // Excel con "CSV UTF-8" agrega 3 bytes invisibles (BOM) al inicio del archivo
+        // Limpieza de BOM UTF-8 (bytes invisibles EF BB BF al inicio del archivo en Windows/Excel)
         if (numLinea == 1 && linea.size() >= 3 &&
             (unsigned char)linea[0] == 0xEF && (unsigned char)linea[1] == 0xBB &&
             (unsigned char)linea[2] == 0xBF) {
@@ -174,10 +230,12 @@ bool GrafoRutas::cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccion
         }
 
         linea = recortar(linea);
-        if (linea.empty()) continue;
+        if (linea.empty()) continue; // Salta lineas en blanco
 
+        // Autodeteccion de delimitador: si no hay comas pero si punto y coma, usa ';'
         char separador = (linea.find(',') == std::string::npos && linea.find(';') != std::string::npos) ? ';' : ',';
 
+        // Extrae exactamente 3 columnas: [0]=Origen, [1]=Destino, [2]=Distancia
         std::string campos[3];
         int cantidadCampos = 0;
         std::stringstream ss(linea);
@@ -187,9 +245,10 @@ bool GrafoRutas::cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccion
             cantidadCampos++;
         }
 
+        // Valida formato y convierte la distancia a numero
         double distancia = 0;
         if (cantidadCampos != 3 || !aNumero(campos[2], distancia)) {
-            if (numLinea == 1) continue;     // lo mas probable es que sea el encabezado
+            if (numLinea == 1) continue; // Si falla la linea 1, es el encabezado y se salta silenciosamente
             std::cerr << "[Grafo] Linea " << numLinea << " invalida (se omite): \"" << linea << "\"" << std::endl;
             continue;
         }
@@ -209,9 +268,12 @@ bool GrafoRutas::cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccion
     return true;
 }
 
-// ---- Recorrido en anchura (BFS) ----
-// Visita primero las ciudades mas cercanas al inicio, por niveles.
-// Se usa una COLA (FIFO): la primera ciudad descubierta es la primera en procesarse.
+// RECORRIDO BFS (Breadth-First Search / Busqueda en Anchura):
+// - Como funciona: Explora el mapa por niveles o "ondas" (primero vecinos directos, luego vecinos
+//   de vecinos).
+// - Estructura utilizada: Una COLA (FIFO - First In, First Out) implementada con un arreglo dinamico
+//   y dos indices ('frente' y 'fondo').
+// - Complejidad: O(V + E), donde V es el numero de ciudades y E el numero de carreteras.
 void GrafoRutas::recorridoBFS(const std::string& inicio) const {
     int origen = buscarIndiceCiudad(recortar(inicio));
     if (origen == -1) {
@@ -219,22 +281,23 @@ void GrafoRutas::recorridoBFS(const std::string& inicio) const {
         return;
     }
 
-    bool* visitado = new bool[numCiudades];
-    int* cola = new int[numCiudades];     // cada ciudad entra a la cola una sola vez
+    bool* visitado = new bool[numCiudades]; // Arreglo para no visitar dos veces la misma ciudad (evita ciclos infinitos)
+    int* cola = new int[numCiudades];       // Cola FIFO; como maximo entran 'numCiudades' elementos
     for (int i = 0; i < numCiudades; ++i) visitado[i] = false;
 
-    int frente = 0;                       // de donde se saca
-    int fondo = 0;                        // donde se mete
-    visitado[origen] = true;              // se marca al ENCOLAR para no encolarla dos veces
+    int frente = 0;                         // Indice por donde salen elementos de la cola
+    int fondo = 0;                          // Indice por donde entran elementos a la cola
+    visitado[origen] = true;                // Se marca visitado AL ENCOLAR para evitar duplicados en la cola
     cola[fondo++] = origen;
 
     std::cout << "BFS desde " << ciudades[origen].nombre << ": ";
     bool primero = true;
     while (frente < fondo) {
-        int actual = cola[frente++];
+        int actual = cola[frente++];        // Extrae la ciudad mas antigua en la cola
         std::cout << (primero ? "" : " -> ") << ciudades[actual].nombre;
         primero = false;
 
+        // Encola todas las ciudades vecinas que aun no han sido visitadas
         for (Arista* a = ciudades[actual].cabeza; a != nullptr; a = a->siguiente) {
             if (!visitado[a->destino]) {
                 visitado[a->destino] = true;
@@ -244,13 +307,15 @@ void GrafoRutas::recorridoBFS(const std::string& inicio) const {
     }
     std::cout << std::endl;
 
-    delete[] cola;
-    delete[] visitado;
+    delete[] cola;     // Libera la memoria temporal de la cola
+    delete[] visitado; // Libera el arreglo de visitados
 }
 
-// ---- Recorrido en profundidad (DFS) ----
-// Se va lo mas profundo posible por un camino y retrocede cuando ya no hay mas.
-// Es recursivo: la pila de llamadas hace el trabajo de la pila (LIFO).
+// RECORRIDO DFS (Depth-First Search / Busqueda en Profundidad):
+// - Como funciona: Avanza por una ruta lo mas profundo posible hasta llegar a un callejon sin salida,
+//   y luego retrocede (backtracking) para explorar ramas pendientes.
+// - Estructura utilizada: Recursividad (usa la pila de llamadas del sistema, LIFO).
+// - Complejidad: O(V + E).
 void GrafoRutas::recorridoDFS(const std::string& inicio) const {
     int origen = buscarIndiceCiudad(recortar(inicio));
     if (origen == -1) {
@@ -263,25 +328,27 @@ void GrafoRutas::recorridoDFS(const std::string& inicio) const {
 
     std::cout << "DFS desde " << ciudades[origen].nombre << ": ";
     bool primero = true;
-    dfsRec(origen, visitado, primero);
+    dfsRec(origen, visitado, primero); // Llama a la funcion recursiva auxiliar
     std::cout << std::endl;
 
     delete[] visitado;
 }
 
+// DFS REC: Funcion auxiliar recursiva que ejecuta la inmersion en profundidad.
 void GrafoRutas::dfsRec(int v, bool* visitado, bool& primero) const {
-    visitado[v] = true;
+    visitado[v] = true; // Marca la ciudad actual como visitada
     std::cout << (primero ? "" : " -> ") << ciudades[v].nombre;
     primero = false;
 
+    // Por cada carretera saliente, si el destino no esta visitado, se sumerge recursivamente en el
     for (Arista* a = ciudades[v].cabeza; a != nullptr; a = a->siguiente) {
-        if (!visitado[a->destino]) {      // si todas ya fueron visitadas, la funcion termina y retrocede
+        if (!visitado[a->destino]) {
             dfsRec(a->destino, visitado, primero);
         }
     }
 }
 
-// ---- Vista del mapa ----
+// MOSTRAR MAPA: Imprime en consola toda la lista de adyacencia (cada ciudad y sus carreteras con km).
 void GrafoRutas::mostrarMapa() const {
     std::cout << "Ciudades registradas: " << numCiudades << std::endl;
     for (int i = 0; i < numCiudades; ++i) {
@@ -298,13 +365,30 @@ void GrafoRutas::mostrarMapa() const {
     }
 }
 
+
+// ============================================================================
+// PARTE 2: ALGORITMO DE DIJKSTRA Y CALCULO DE RUTA OPTIMA
+// (Modulo 2 - Parte B)
+// ============================================================================
+
+// CALCULAR RUTA OPTIMA (Algoritmo de Dijkstra):
+// - Proposito: Encuentra el camino de menor distancia acumulada (peso total) entre 'origen' y 'destino'.
+// - Por que BFS no sirve aqui: BFS cuenta cantidad de saltos/ciudades, mientras que Dijkstra
+//   considera los kilometros (pesos) de cada carretera.
+// - Estructuras auxiliares usadas (todas en memoria dinamica):
+//   * dist[i]: Guarda la distancia minima conocida desde 'inicio' hasta la ciudad 'i'.
+//   * previo[i]: Guarda el indice de la ciudad anterior para poder reconstruir el camino al final.
+//   * visitado[i]: Marca las ciudades cuya distancia minima ya es definitiva.
+// - Complejidad: O(V^2) con busqueda lineal del minimo (optimo y limpio sin depender de STL).
 ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, const std::string& destino) const {
+    // Estructura de retorno inicializada por defecto como "no existe ruta"
     ResultadoDijkstra resultado{false, std::numeric_limits<double>::infinity(), nullptr, 0};
 
-    int inicio = buscarIndiceCiudad(origen);
-    int fin = buscarIndiceCiudad(destino);
+    // Busca los indices limpiando posibles espacios accidentales en los nombres
+    int inicio = buscarIndiceCiudad(recortar(origen));
+    int fin = buscarIndiceCiudad(recortar(destino));
     if (inicio == -1 || fin == -1 || numCiudades <= 0) {
-        return resultado;
+        return resultado; // Si alguna ciudad no existe en el grafo, retorna sin ruta
     }
 
     const double INF = std::numeric_limits<double>::infinity();
@@ -312,17 +396,20 @@ ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, cons
     int* previo = new int[numCiudades];
     bool* visitado = new bool[numCiudades];
 
+    // Paso 1 de Dijkstra: Inicializar todas las distancias en Infinito, previos en -1 y visitados en false
     for (int i = 0; i < numCiudades; ++i) {
         dist[i] = INF;
         previo[i] = -1;
         visitado[i] = false;
     }
-    dist[inicio] = 0.0;
+    dist[inicio] = 0.0; // La distancia desde la ciudad de origen hasta si misma siempre es 0
 
+    // Paso 2 de Dijkstra: Seleccionar iterativamente la ciudad no visitada con menor distancia acumulada
     for (int count = 0; count < numCiudades; ++count) {
         int u = -1;
         double menorDist = INF;
 
+        // Busca el vertice 'u' no visitado con la distancia minima actual
         for (int i = 0; i < numCiudades; ++i) {
             if (!visitado[i] && dist[i] < menorDist) {
                 menorDist = dist[i];
@@ -330,24 +417,29 @@ ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, cons
             }
         }
 
+        // Si no hay mas nodos alcanzables o ya llegamos al destino 'fin', terminamos antes (optimizacion)
         if (u == -1 || dist[u] == INF || u == fin) {
             break;
         }
 
-        visitado[u] = true;
+        visitado[u] = true; // Fija la distancia minima de 'u' como definitiva
 
+        // Paso 3 de Dijkstra (Relajacion de aristas):
+        // Revisa si pasar por 'u' ofrece un camino mas corto hacia sus vecinos 'v'
         Arista* arista = ciudades[u].cabeza;
         while (arista != nullptr) {
             int v = arista->destino;
             if (!visitado[v] && dist[u] + arista->peso < dist[v]) {
-                dist[v] = dist[u] + arista->peso;
-                previo[v] = u;
+                dist[v] = dist[u] + arista->peso; // Actualiza la nueva mejor distancia hacia 'v'
+                previo[v] = u;                    // Registra que llegamos a 'v' pasando por 'u'
             }
             arista = arista->siguiente;
         }
     }
 
+    // Paso 4: Reconstruccion de la ruta desde 'fin' hacia atras usando el arreglo 'previo'
     if (dist[fin] != INF) {
+        // Primero cuenta cuantas ciudades conforman el camino para reservar el arreglo exacto
         int pasos = 0;
         for (int actual = fin; actual != -1; actual = previo[actual]) {
             pasos++;
@@ -356,14 +448,16 @@ ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, cons
         resultado.existeRuta = true;
         resultado.distanciaTotal = dist[fin];
         resultado.cantidadNodos = pasos;
-        resultado.ruta = new std::string[pasos];
+        resultado.ruta = new std::string[pasos]; // Reserva arreglo dinamico con el tamano exacto de la ruta
 
+        // Llena el arreglo de atras hacia adelante (de 'fin' a 'inicio') para que quede en orden correcto
         int idx = pasos - 1;
         for (int actual = fin; actual != -1; actual = previo[actual]) {
             resultado.ruta[idx--] = ciudades[actual].nombre;
         }
     }
 
+    // Libera los tres arreglos auxiliares utilizados durante el calculo de Dijkstra
     delete[] dist;
     delete[] previo;
     delete[] visitado;
@@ -371,6 +465,8 @@ ResultadoDijkstra GrafoRutas::calcularRutaOptima(const std::string& origen, cons
     return resultado;
 }
 
+// MOSTRAR RUTA OPTIMA: Ejecuta Dijkstra, imprime el recorrido paso a paso con su kilometraje
+// y libera automaticamente la memoria del arreglo 'resultado.ruta'.
 void GrafoRutas::mostrarRutaOptima(const std::string& origen, const std::string& destino) const {
     ResultadoDijkstra res = calcularRutaOptima(origen, destino);
     if (!res.existeRuta) {
@@ -378,7 +474,7 @@ void GrafoRutas::mostrarRutaOptima(const std::string& origen, const std::string&
         return;
     }
 
-    std::cout << "Ruta optima (" << res.distanciaTotal << "): ";
+    std::cout << "Ruta optima (" << res.distanciaTotal << " km): ";
     for (int i = 0; i < res.cantidadNodos; ++i) {
         std::cout << res.ruta[i];
         if (i < res.cantidadNodos - 1) {
@@ -387,9 +483,12 @@ void GrafoRutas::mostrarRutaOptima(const std::string& origen, const std::string&
     }
     std::cout << "\n";
 
-    liberarResultado(res);
+    liberarResultado(res); // Evita fuga de memoria tras mostrar el resultado
 }
 
+// LIBERAR RESULTADO: Libera la memoria dinamica del arreglo 'ruta' dentro de ResultadoDijkstra.
+// - Por que existe: Quien llame a calcularRutaOptima() directamente necesita una funcion limpia
+//   para liberar el arreglo dinamico cuando termine de usarlo.
 void GrafoRutas::liberarResultado(ResultadoDijkstra& resultado) const {
     delete[] resultado.ruta;
     resultado.ruta = nullptr;
