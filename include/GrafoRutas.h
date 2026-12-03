@@ -33,6 +33,7 @@ class GrafoRutas {
 
         void redimencionar();     // Duplica la capacidad del arreglo de ciudades cuando se llena.
         int buscarIndiceCiudad(const std::string& nombre) const;    // Devuelve el indice de una ciudad o -1 si no existe.
+        void dfsRec(int v, bool* visitado, bool& primero) const;    // [Angel] Parte recursiva del recorrido DFS.
 
         public:                   // Carga datos y calcular/mostrar rutas con Dijkstra.
         GrafoRutas(int capacidadInicial = 10);   // Constructor: Inicializa el arreglo dinamico de ciudades.
@@ -42,6 +43,11 @@ class GrafoRutas {
         int agregarCiudad(const std::string& nombre);   // Agrega una ciudad si no existe y devuelve su indice.
         void agregarRuta(const std::string& origen, const std::string& destino, double peso, bool bidireccional= true); // Conecta dos ciudades con su distancia.
         bool cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccional= true);     // Carga ciudades y distancias desde un archivo .CSV.
+
+// [Angel] Recorridos y vista del mapa (imprimen en consola)
+        void recorridoBFS(const std::string& inicio) const;   // Recorrido en anchura (por niveles, usa una cola).
+        void recorridoDFS(const std::string& inicio) const;   // Recorrido en profundidad (recursivo).
+        void mostrarMapa() const;                             // Imprime cada ciudad con sus carreteras.
 
 //Funciones para consultar el mapa
         ResultadoDijkstra calcularRutaOptima(const std::string& origen, const std::string& destino) const;   // Aplica Dijkstra entre dos ciudades.
