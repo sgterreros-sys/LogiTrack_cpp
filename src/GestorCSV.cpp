@@ -55,6 +55,11 @@ std::vector<Paquete> GestorCSV::cargarPaquetes(const std::string& rutaArchivo)
             std::getline(ss, p.fecha, ',');
             std::getline(ss, p.estado, ',');
 
+            // Limpia el salto de línea \r invisible si el CSV fue guardado en Windows
+            if (!p.estado.empty() && p.estado.back() == '\r') {
+                p.estado.pop_back();
+            }
+
             // Agregamos el paquete ya armado al final de nuestro vector dinámico.
             lista.push_back(p);
         } catch (const std::exception& e) {
