@@ -62,16 +62,18 @@ public:
     // ========================================================================
     // PARTE 1: CONSTRUCCION DEL MAPA, CARGA CSV Y RECORRIDOS (Angel Bonilla)
     // ========================================================================
-    // Conecta dos ciudades con su distancia o costo; si es bidireccional, agrega la arista en ambos sentidos para reflejar ida y vuelta.
+    // Conecta dos ciudades con su distancia; si es bidireccional, agrega la ruta en ambos sentidos (ida y vuelta).
+    // Rechaza nombres vacios, una ciudad unida consigo misma y distancias negativas (Dijkstra no las admite).
     void agregarRuta(const std::string& origen, const std::string& destino, double peso, bool bidireccional = true);
-    // Carga ciudades y distancias desde un archivo .CSV para poblar el mapa de forma masiva y limpia desde datos externos.
+    // Carga el mapa desde un .CSV con el formato: origen,destino,distancia (acepta coma o punto y coma).
+    // Omite las lineas invalidas sin detener la carga; devuelve true solo si cargo al menos una ruta.
     bool cargarDesdeCSV(const std::string& rutaArchivo, bool bidireccional = true);
 
-    // Recorrido en anchura (BFS): explora por niveles usando una cola, util para medir alcance por saltos o cercania en conexiones.
+    // Recorrido en anchura (BFS): visita primero las ciudades mas cercanas, por niveles. Usa una COLA (FIFO). Complejidad O(V + E).
     void recorridoBFS(const std::string& inicio) const;
-    // Recorrido en profundidad (DFS): explora una ruta completa antes de retroceder; util para analizar conectividad y caminos posibles.
+    // Recorrido en profundidad (DFS): sigue un camino hasta el fondo y luego retrocede. Usa RECURSIVIDAD (dfsRec). Complejidad O(V + E).
     void recorridoDFS(const std::string& inicio) const;
-    // Imprime cada ciudad junto con sus rutas salientes y pesos para verificar rapidamente que el grafo se construyo bien.
+    // Imprime cada ciudad con sus carreteras y distancias para verificar que el grafo se construyo bien.
     void mostrarMapa() const;
 
     // ========================================================================
